@@ -1,0 +1,68 @@
+services:
+  # Express API
+  - type: web
+    name: worksphere-api
+    runtime: node
+    region: singapore
+    plan: free
+    branch: main
+    buildCommand: npm ci --include=dev && npm run db:generate --workspace=@worksphere/api && npm run build --workspace=@worksphere/api
+    startCommand: npx prisma migrate deploy --schema apps/api/prisma/schema.prisma && npm run start --workspace=@worksphere/api
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: JWT_ACCESS_EXPIRES_IN
+        value: 15m
+      - key: JWT_REFRESH_EXPIRES_IN
+        value: 7d
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false
+      - key: ANALYTICS_SERVICE_URL
+        sync: false
+      - key: ANALYTICS_API_KEY
+        fromService:
+          type: web
+          name: worksphere-analytics
+          envVarKey: ANALYTICS_API_KEY
+
+  # Python Analytics
+  - type: web
+    name: worksphere-analytics
+    runtime: python
+    region: singapore
+    plan: free
+    branch: main
+    rootDir: services/analytics
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: ANALYTICS_API_KEY
+        generateValue: true
+
+  # Next.js Frontend
+  - type: web
+    name: worksphere-web
+    runtime: node
+    region: singapore
+    plan: free
+    branch: main
+    buildCommand: npm ci --include=dev && npm run build --workspace=@worksphere/web
+    startCommand: cd apps/web && npx next start -p $PORT
+    healthCheckPath: /
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_PUBLIC_API_URL
+        sync: false
