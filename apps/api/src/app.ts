@@ -8,14 +8,28 @@ import { organizationRouter } from "./routes/organizations";
 import { projectRouter } from "./routes/projects";
 import { taskRouter } from "./routes/tasks";
 import { workspaceRouter } from "./routes/workspace";
+import { analyticsRouter } from "./routes/analytics";
 
 export const app = express();
 
 app.disable("x-powered-by");
 app.use(helmet());
 
+const allowedOrigins = new Set([
+  "http://localhost:3000",
+  "http://localhost:3001",
+  "http://localhost:3002",
+]);
+
 app.use(cors({
-  origin: process.env.WEB_ORIGIN || "http://localhost:3000",
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.has(origin) || origin === process.env.WEB_ORIGIN) {
+      callback(null, true);
+      return;
+    }
+
+    callback(new Error("Origin not allowed by CORS"));
+  },
   credentials: true,
 }));
 
@@ -71,6 +85,7 @@ app.use("/api/v1/organizations", organizationRouter);
 app.use("/api/v1/projects", projectRouter);
 app.use("/api/v1/tasks", taskRouter);
 app.use("/api/v1/workspace", workspaceRouter);
+app.use("/api/v1/analytics", analyticsRouter);
 
 app.use((req, res) => {
   res.status(404).json({
@@ -91,3 +106,4 @@ app.use((
     message: "An unexpected error occurred.",
   });
 });
+

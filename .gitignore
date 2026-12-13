@@ -12,3 +12,13 @@ __pycache__
 # Local backups and build caches
 *.backup-*
 *.tsbuildinfo
+
+# Python caches
+__pycache__/
+.pytest_cache/
+*.py[cod]
+
+# Temporary source backups
+*.analytics-backup
+*.before-*
+*.backup

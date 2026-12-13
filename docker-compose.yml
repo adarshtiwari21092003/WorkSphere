@@ -1,4 +1,4 @@
-services:
+﻿services:
   postgres:
     image: postgres:17-alpine
     container_name: worksphere-postgres
@@ -31,8 +31,24 @@ services:
       timeout: 5s
       retries: 5
 
+  analytics:
+    build:
+      context: .
+      dockerfile: services/analytics/Dockerfile
+    container_name: worksphere-analytics
+    restart: unless-stopped
+    environment:
+      ANALYTICS_API_KEY: ${ANALYTICS_API_KEY:?Set ANALYTICS_API_KEY in .env}
+    ports:
+      - "8004:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 volumes:
   worksphere_postgres_data:
   worksphere_redis_data:
+
 
 

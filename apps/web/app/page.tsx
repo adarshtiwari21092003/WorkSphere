@@ -34,6 +34,15 @@ type Task = {
   assignee?: { id: string; name: string } | null;
   creator?: { name: string };
 };
+type AnalyticsSummary = {
+  total_tasks: number;
+  by_status: Record<string, number>;
+  by_priority: Record<string, number>;
+  completion_rate_percent: number;
+  assigned_tasks: number;
+  unassigned_tasks: number;
+  unique_projects: number;
+};
 
 const STATUSES = [
   { id: "BACKLOG", label: "Backlog", color: "#9299aa" },
@@ -91,6 +100,9 @@ export default function Home() {
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [loginLoading, setLoginLoading] = useState(false);
+  const [authMode, setAuthMode] = useState<"login" | "register">("login");
+  const [registerName, setRegisterName] = useState("");
+  const [registerOrganization, setRegisterOrganization] = useState("");
   const [showTaskModal, setShowTaskModal] = useState(false);
   const [showProjectModal, setShowProjectModal] = useState(false);
   const [taskTitle, setTaskTitle] = useState("");
@@ -108,6 +120,8 @@ export default function Home() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [workflowRules, setWorkflowRules] = useState<any[]>([]);
   const [pageLoading, setPageLoading] = useState(false);
+  const [analyticsSummary, setAnalyticsSummary] = useState<AnalyticsSummary | null>(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
 
   const currentOrg = orgs.find((org) => org.id === orgId);
 
@@ -230,6 +244,23 @@ export default function Home() {
     };
   }, [token, orgId, activeNav]);
 
+  const loadAnalytics = useCallback(async (auth: string, organization: string) => {
+    setAnalyticsLoading(true);
+    try {
+      const data = await request("/analytics/summary", auth, organization);
+      setAnalyticsSummary(data as AnalyticsSummary);
+      setError("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to load analytics.");
+    } finally {
+      setAnalyticsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!token || !orgId || activeNav !== "Analytics") return;
+    void loadAnalytics(token, orgId);
+  }, [token, orgId, activeNav, loadAnalytics]);
   async function markNotificationRead(id: string) {
     try {
       await request(`/workspace/notifications/${id}/read`, token, orgId, {
@@ -330,6 +361,62 @@ export default function Home() {
   const isAdmin = currentOrg?.role === "ADMIN";
   const canManageTeam = isOwner || isAdmin;
 
+  async function handleRegister(event: React.FormEvent) {
+    event.preventDefault();
+    setLoginLoading(true);
+    setError("");
+    setNotice("");
+
+    try {
+      const response = await fetch(`${API}/auth/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          name: registerName.trim(),
+          email: loginEmail.trim(),
+          password: loginPassword,
+          organizationName: registerOrganization.trim(),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || data.error || "Registration failed.");
+      }
+
+      const access = data.accessToken;
+      if (!access) {
+        throw new Error("Registration succeeded but no access token was returned.");
+      }
+
+      sessionStorage.setItem("worksphere_access_token", access);
+
+      const profile = await request("/auth/me", access);
+      const memberships = profile.memberships || profile.user?.memberships || [];
+
+      const normalized = memberships.map((membership: any) => ({
+        id: membership.organization?.id || membership.organizationId,
+        name: membership.organization?.name || membership.organizationName || "Workspace",
+        role: membership.role,
+      })).filter((org: Org) => org.id);
+
+      if (!normalized.length) {
+        throw new Error("Account created, but organization membership could not be loaded.");
+      }
+
+      setToken(access);
+      setUser(profile.user || profile);
+      setOrgs(normalized);
+      setOrgId(normalized[0].id);
+      setNotice("Account created successfully. Welcome to WorkSphere!");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to create account.");
+    } finally {
+      setLoginLoading(false);
+    }
+  }
   async function handleLogin(event: React.FormEvent) {
     event.preventDefault();
     setLoginLoading(true);
@@ -469,31 +556,106 @@ export default function Home() {
           </div>
           <div className="panel p-8 sm:p-9">
             <div className="mb-7">
-              <div className="text-xs font-bold uppercase tracking-[.18em] mb-3" style={{ color: "#7569e8" }}>Your workspace, connected</div>
-              <h1 className="text-3xl font-bold tracking-tight">Welcome back</h1>
-              <p className="text-sm mt-2" style={{ color: "#7b8497" }}>Sign in to continue to your organization.</p>
+              <div className="text-xs font-bold uppercase tracking-[.18em] mb-3" style={{ color: "#7569e8" }}>
+                Your workspace, connected
+              </div>
+              <h1 className="text-3xl font-bold tracking-tight">
+                {authMode === "register" ? "Create your account" : "Welcome back"}
+              </h1>
+              <p className="text-sm mt-2" style={{ color: "#7b8497" }}>
+                {authMode === "register"
+                  ? "Set up your account and organization."
+                  : "Sign in to continue to your organization."}
+              </p>
             </div>
-            <form onSubmit={handleLogin} className="space-y-4">
+
+            <div className="grid grid-cols-2 gap-2 p-1 rounded-xl mb-6" style={{ background: "#f0efff" }}>
+              <button type="button"
+                onClick={() => { setAuthMode("login"); setError(""); }}
+                className="py-2.5 rounded-lg text-sm font-semibold transition-all"
+                style={{
+                  background: authMode === "login" ? "#ffffff" : "transparent",
+                  color: authMode === "login" ? "#6255dc" : "#858da0",
+                  boxShadow: authMode === "login" ? "0 1px 5px rgba(40,40,80,.10)" : "none"
+                }}>
+                Sign In
+              </button>
+              <button type="button"
+                onClick={() => { setAuthMode("register"); setError(""); }}
+                className="py-2.5 rounded-lg text-sm font-semibold transition-all"
+                style={{
+                  background: authMode === "register" ? "#ffffff" : "transparent",
+                  color: authMode === "register" ? "#6255dc" : "#858da0",
+                  boxShadow: authMode === "register" ? "0 1px 5px rgba(40,40,80,.10)" : "none"
+                }}>
+                Create Account
+              </button>
+            </div>
+
+            <form onSubmit={authMode === "register" ? handleRegister : handleLogin} className="space-y-4">
+              {authMode === "register" && (
+                <>
+                  <div>
+                    <label className="block text-xs font-semibold mb-2">Full name</label>
+                    <input className="field" type="text" required minLength={2} maxLength={80}
+                      value={registerName}
+                      onChange={(e) => setRegisterName(e.target.value)}
+                      placeholder="Your full name" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold mb-2">Organization name</label>
+                    <input className="field" type="text" required minLength={2} maxLength={80}
+                      value={registerOrganization}
+                      onChange={(e) => setRegisterOrganization(e.target.value)}
+                      placeholder="Your company or team" />
+                  </div>
+                </>
+              )}
+
               <div>
                 <label className="block text-xs font-semibold mb-2">Email address</label>
-                <input className="field" type="email" required value={loginEmail}
-                  onChange={(e) => setLoginEmail(e.target.value)} placeholder="you@company.com" />
+                <input className="field" type="email" required maxLength={254}
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                  placeholder="you@company.com" />
               </div>
+
               <div>
                 <label className="block text-xs font-semibold mb-2">Password</label>
-                <input className="field" type="password" required value={loginPassword}
-                  onChange={(e) => setLoginPassword(e.target.value)} placeholder="Enter your password" />
+                <input className="field" type="password" required
+                  minLength={authMode === "register" ? 10 : 1}
+                  maxLength={128}
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  placeholder={authMode === "register" ? "Minimum 10 characters" : "Enter your password"} />
+                {authMode === "register" && (
+                  <p className="text-[11px] mt-2" style={{ color: "#9299aa" }}>
+                    Password must contain at least 10 characters.
+                  </p>
+                )}
               </div>
-              {error && <p className="text-xs text-red-600 flex gap-2"><AlertCircle size={15}/>{error}</p>}
-              <button className="primary-btn w-full py-3 flex items-center justify-center gap-2" disabled={loginLoading}>
-                {loginLoading ? "Signing in..." : <>Sign in to WorkSphere <ArrowRight size={16}/></>}
+
+              {error && (
+                <p className="text-xs text-red-600 flex gap-2">
+                  <AlertCircle size={15}/>{error}
+                </p>
+              )}
+
+              <button type="submit"
+                className="primary-btn w-full py-3 flex items-center justify-center gap-2"
+                disabled={loginLoading}>
+                {loginLoading
+                  ? (authMode === "register" ? "Creating account..." : "Signing in...")
+                  : authMode === "register"
+                    ? <>Create WorkSphere Account <ArrowRight size={16}/></>
+                    : <>Sign in to WorkSphere <ArrowRight size={16}/></>}
               </button>
             </form>
             <div className="mt-7 pt-5 border-t text-xs flex items-center justify-center gap-2" style={{ borderColor: "#edf0f5", color: "#8790a2" }}>
               <ShieldCheck size={15}/> Secure organization-scoped access
             </div>
           </div>
-          <p className="text-center text-xs mt-6" style={{ color: "#9299aa" }}>WorkSphere Ã‚Â· Project management, in sync.</p>
+          <p className="text-center text-xs mt-6" style={{ color: "#9299aa" }}>WorkSphere | Project management, in sync.</p>
         </div>
       </main>
     );
@@ -652,7 +814,7 @@ export default function Home() {
                         <div className="min-w-0 flex-1">
                           <div className="text-sm font-semibold">{item.actor?.name || "Workspace member"}</div>
                           <div className="text-xs mt-1" style={{ color: "#858da0" }}>{String(item.action || "Updated workspace").replaceAll("_", " ")}</div>
-                          <div className="text-xs mt-1" style={{ color: "#9299aa" }}>{item.project?.name || item.task?.title || "Organization"} Â· {item.createdAt ? new Date(item.createdAt).toLocaleString() : ""}</div>
+                          <div className="text-xs mt-1" style={{ color: "#9299aa" }}>{item.project?.name || item.task?.title || "Organization"} | {item.createdAt ? new Date(item.createdAt).toLocaleString() : ""}</div>
                         </div>
                       </div>
                     ))}
@@ -662,42 +824,111 @@ export default function Home() {
             </section>
           ) : activeNav === "Analytics" ? (
             <section>
-              <div className="mb-7">
-                <div className="text-xs font-semibold mb-2" style={{ color: "#8b92a3" }}>PROJECT PERFORMANCE</div>
-                <h1 className="text-3xl font-bold tracking-tight">Analytics</h1>
-                <p className="text-sm mt-2" style={{ color: "#858da0" }}>Live metrics for the currently selected project.</p>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
-                {[
-                  { label: "Organization projects", value: projects.length, detail: "Total projects" },
-                  { label: "Project tasks", value: tasks.length, detail: "Loaded tasks" },
-                  { label: "Completed", value: tasks.filter(t => t.status === "DONE").length, detail: "Done tasks" },
-                  { label: "Completion", value: tasks.length ? `${Math.round(tasks.filter(t => t.status === "DONE").length / tasks.length * 100)}%` : "0%", detail: "Selected project" },
-                ].map(metric => (
-                  <div key={metric.label} className="stat-card">
-                    <div className="text-xs" style={{ color: "#7f889a" }}>{metric.label}</div>
-                    <div className="text-3xl font-bold mt-3">{metric.value}</div>
-                    <div className="text-[10px] mt-2" style={{ color: "#9aa1b0" }}>{metric.detail}</div>
-                  </div>
-                ))}
-              </div>
-              <div className="panel p-5">
-                <h2 className="font-bold text-sm mb-4">Task status breakdown</h2>
-                <div className="space-y-4">
-                  {STATUSES.map(status => {
-                    const count = tasks.filter(task => task.status === status.id).length;
-                    const percentage = tasks.length ? count / tasks.length * 100 : 0;
-                    return <div key={status.id}>
-                      <div className="flex justify-between text-xs mb-2"><span>{status.label}</span><span>{count} Â· {Math.round(percentage)}%</span></div>
-                      <div className="h-2 rounded-full overflow-hidden" style={{ background: "#edf0f5" }}>
-                        <div className="h-full rounded-full" style={{ width: `${percentage}%`, background: status.color }}/>
-                      </div>
-                    </div>;
-                  })}
+              <div className="flex flex-wrap items-start justify-between gap-4 mb-7">
+                <div>
+                  <div className="text-xs font-semibold mb-2" style={{ color: "#8b92a3" }}>ORGANIZATION PERFORMANCE</div>
+                  <h1 className="text-3xl font-bold tracking-tight">Analytics</h1>
+                  <p className="text-sm mt-2" style={{ color: "#858da0" }}>
+                    Live task insights across {currentOrg?.name || "your organization"}.
+                  </p>
                 </div>
+                <button className="secondary-btn flex items-center gap-2"
+                  disabled={analyticsLoading}
+                  onClick={() => void loadAnalytics(token, orgId)}>
+                  <RefreshCw size={14} className={analyticsLoading ? "animate-spin" : ""}/>
+                  Refresh analytics
+                </button>
               </div>
-            </section>
-          ) : activeNav === "Notifications" ? (
+
+              {analyticsLoading && !analyticsSummary ? (
+                <div className="panel p-10 text-center text-sm" style={{ color: "#858da0" }}>
+                  Loading organization analytics...
+                </div>
+              ) : analyticsSummary ? (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+                    {[
+                      { label: "Total tasks", value: analyticsSummary.total_tasks, detail: "Across all projects" },
+                      { label: "Completed", value: analyticsSummary.by_status.DONE || 0, detail: "Tasks marked done" },
+                      { label: "Completion rate", value: `${analyticsSummary.completion_rate_percent}%`, detail: "Organization-wide" },
+                      { label: "Total projects", value: analyticsSummary.unique_projects, detail: "Projects with tasks" },
+                    ].map((metric) => (
+                      <div className="stat-card" key={metric.label}>
+                        <div className="text-xs" style={{ color: "#7f889a" }}>{metric.label}</div>
+                        <div className="text-3xl font-bold mt-3">{metric.value}</div>
+                        <div className="text-[10px] mt-2" style={{ color: "#9aa1b0" }}>{metric.detail}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 mb-6">
+                    <div className="panel p-5">
+                      <h2 className="font-bold text-sm mb-5">Task status breakdown</h2>
+                      <div className="space-y-4">
+                        {Object.entries(analyticsSummary.by_status).map(([status, count]) => {
+                          const percentage = analyticsSummary.total_tasks
+                            ? count / analyticsSummary.total_tasks * 100 : 0;
+                          const color = STATUSES.find((item) => item.id === status)?.color || "#9299aa";
+                          return (
+                            <div key={status}>
+                              <div className="flex justify-between text-xs mb-2">
+                                <span>{status.replaceAll("_", " ")}</span>
+                                <span>{count} · {Math.round(percentage)}%</span>
+                              </div>
+                              <div className="h-2 rounded-full overflow-hidden" style={{ background: "#edf0f5" }}>
+                                <div className="h-full rounded-full" style={{ width: `${percentage}%`, background: color }}/>
+                              </div>
+                            </div>
+                          );
+                        })}
+                        {analyticsSummary.total_tasks === 0 && (
+                          <p className="text-xs py-5 text-center" style={{ color: "#9299aa" }}>No tasks available yet.</p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="panel p-5">
+                      <h2 className="font-bold text-sm mb-5">Priority distribution</h2>
+                      <div className="space-y-4">
+                        {Object.entries(analyticsSummary.by_priority).map(([priority, count]) => {
+                          const percentage = analyticsSummary.total_tasks
+                            ? count / analyticsSummary.total_tasks * 100 : 0;
+                          return (
+                            <div key={priority}>
+                              <div className="flex justify-between text-xs mb-2">
+                                <span>{priority}</span>
+                                <span>{count} · {Math.round(percentage)}%</span>
+                              </div>
+                              <div className="h-2 rounded-full overflow-hidden" style={{ background: "#edf0f5" }}>
+                                <div className="h-full rounded-full" style={{
+                                  width: `${percentage}%`,
+                                  background: PRIORITY_COLORS[priority] || "#9299aa"
+                                }}/>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="stat-card">
+                      <div className="text-xs" style={{ color: "#7f889a" }}>Assigned tasks</div>
+                      <div className="text-2xl font-bold mt-3">{analyticsSummary.assigned_tasks}</div>
+                    </div>
+                    <div className="stat-card">
+                      <div className="text-xs" style={{ color: "#7f889a" }}>Unassigned tasks</div>
+                      <div className="text-2xl font-bold mt-3">{analyticsSummary.unassigned_tasks}</div>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div className="panel p-10 text-center text-sm" style={{ color: "#9299aa" }}>
+                  Analytics data is not available. Please refresh to try again.
+                </div>
+              )}
+            </section>          ) : activeNav === "Notifications" ? (
             <section>
               <div className="flex flex-wrap justify-between items-start gap-3 mb-7">
                 <div>
@@ -1064,7 +1295,7 @@ export default function Home() {
                             <div className="text-[10px] mt-2" style={{ color: "#a0a6b4" }}>
                               Joined {member.joinedAt
                                 ? new Date(member.joinedAt).toLocaleDateString()
-                                : "Ã¢â‚¬â€"}
+                                : "Unknown"}
                             </div>
                           </div>
 
@@ -1130,7 +1361,7 @@ export default function Home() {
             <div className="flex flex-wrap items-start justify-between gap-4 mb-8">
             <div>
               <div className="text-xs font-semibold mb-2" style={{ color: "#8b92a3" }}>SUNDAY, {new Date().toLocaleDateString("en", { month: "long", day: "numeric", year: "numeric" }).toUpperCase()}</div>
-              <h1 className="text-[28px] sm:text-[32px] font-bold tracking-tight">Good to see you, {user.name?.split(" ")[0]} <span>Ã¢Å“Â¦</span></h1>
+              <h1 className="text-[28px] sm:text-[32px] font-bold tracking-tight">Good to see you, {user.name?.split(" ")[0]} <span>!</span></h1>
               <p className="text-sm mt-2" style={{ color: "#858da0" }}>Here's what's happening across your workspace today.</p>
             </div>
             <div className="flex gap-2">
@@ -1263,7 +1494,7 @@ export default function Home() {
           </section>
 
           <div className="flex items-center justify-between mt-6 text-[10px]" style={{ color: "#a1a7b4" }}>
-            <span>WorkSphere Ã‚Â· Organization-scoped workspace</span>
+            <span>WorkSphere | Organization-scoped workspace</span>
             <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500"/> API connected</span>
           </div>
             </>
@@ -1299,3 +1530,5 @@ export default function Home() {
     </div>
   );
 }
+
+
