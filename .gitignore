@@ -1,0 +1,14 @@
+node_modules
+.next
+dist
+coverage
+.venv
+__pycache__
+.env
+.env.*
+!.env.example
+*.log
+
+# Local backups and build caches
+*.backup-*
+*.tsbuildinfo
