@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -16,6 +16,17 @@ type Project = {
   id: string; name: string; description?: string | null;
   status: string; createdAt?: string;
 };
+type TeamMember = {
+  role: string;
+  joinedAt?: string;
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    isActive: boolean;
+  };
+};
+
 type Task = {
   id: string; projectId: string; title: string;
   description?: string | null; status: string; priority: string;
@@ -89,6 +100,14 @@ export default function Home() {
   const [projectName, setProjectName] = useState("");
   const [projectDescription, setProjectDescription] = useState("");
   const [searchText, setSearchText] = useState("");
+  const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
+  const [teamLoading, setTeamLoading] = useState(false);
+  const [teamBusyId, setTeamBusyId] = useState("");
+  const [activityItems, setActivityItems] = useState<any[]>([]);
+  const [notifications, setNotifications] = useState<any[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [workflowRules, setWorkflowRules] = useState<any[]>([]);
+  const [pageLoading, setPageLoading] = useState(false);
 
   const currentOrg = orgs.find((org) => org.id === orgId);
 
@@ -150,6 +169,166 @@ export default function Home() {
       setError(err instanceof Error ? err.message : "Unable to load tasks.")
     );
   }, [token, orgId, selectedProject, loadTasks]);
+
+  const loadMembers = useCallback(async () => {
+    if (!token || !orgId) return;
+
+    setTeamLoading(true);
+
+    try {
+      const data = await request("/organizations/members", token, orgId);
+      setTeamMembers(data.members || []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to load team members.");
+    } finally {
+      setTeamLoading(false);
+    }
+  }, [token, orgId]);
+
+  useEffect(() => {
+    if (!token || !orgId) return;
+
+    let cancelled = false;
+
+    async function loadPageData() {
+      const endpoints: Record<string, string> = {
+        Activity: "/workspace/activity?page=1&limit=50",
+        Notifications: "/workspace/notifications",
+        Workflows: "/workspace/workflows",
+      };
+
+      const endpoint = endpoints[activeNav];
+      if (!endpoint) return;
+
+      setPageLoading(true);
+
+      try {
+        const data = await request(endpoint, token, orgId);
+        if (cancelled) return;
+
+        if (activeNav === "Activity") {
+          setActivityItems(data.activities || []);
+        } else if (activeNav === "Notifications") {
+          setNotifications(data.notifications || []);
+          setUnreadCount(data.unreadCount || 0);
+        } else if (activeNav === "Workflows") {
+          setWorkflowRules(data.rules || []);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Unable to load page data.");
+        }
+      } finally {
+        if (!cancelled) setPageLoading(false);
+      }
+    }
+
+    loadPageData();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [token, orgId, activeNav]);
+
+  async function markNotificationRead(id: string) {
+    try {
+      await request(`/workspace/notifications/${id}/read`, token, orgId, {
+        method: "PATCH",
+      });
+      const data = await request("/workspace/notifications", token, orgId);
+      setNotifications(data.notifications || []);
+      setUnreadCount(data.unreadCount || 0);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to update notification.");
+    }
+  }
+
+  async function markAllNotificationsRead() {
+    try {
+      await request("/workspace/notifications/read-all", token, orgId, {
+        method: "POST",
+      });
+      const data = await request("/workspace/notifications", token, orgId);
+      setNotifications(data.notifications || []);
+      setUnreadCount(data.unreadCount || 0);
+      setNotice("All notifications marked as read.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to update notifications.");
+    }
+  }
+
+  async function toggleWorkflow(rule: any) {
+    try {
+      await request(`/workspace/workflows/${rule.id}`, token, orgId, {
+        method: "PATCH",
+        body: JSON.stringify({ isActive: !rule.isActive }),
+      });
+      const data = await request("/workspace/workflows", token, orgId);
+      setWorkflowRules(data.rules || []);
+      setNotice("Workflow rule updated.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to update workflow.");
+    }
+  }
+
+  async function changeMemberRole(member: TeamMember, role: string) {
+    if (!canManageTeam || member.user.id === user?.id) return;
+
+    setTeamBusyId(member.user.id);
+    setError("");
+
+    try {
+      await request(
+        `/organizations/members/${member.user.id}/role`,
+        token,
+        orgId,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ role }),
+        }
+      );
+
+      await loadMembers();
+      setNotice(`${member.user.name}'s role updated successfully.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to update member role.");
+    } finally {
+      setTeamBusyId("");
+    }
+  }
+
+  async function removeMember(member: TeamMember) {
+    if (!canManageTeam || member.user.id === user?.id) return;
+
+    const confirmed = window.confirm(
+      `Remove ${member.user.name} from this organization?`
+    );
+
+    if (!confirmed) return;
+
+    setTeamBusyId(member.user.id);
+    setError("");
+
+    try {
+      await request(
+        `/organizations/members/${member.user.id}`,
+        token,
+        orgId,
+        { method: "DELETE" }
+      );
+
+      await loadMembers();
+      setNotice(`${member.user.name} has been removed from the organization.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to remove member.");
+    } finally {
+      setTeamBusyId("");
+    }
+  }
+
+  const isOwner = currentOrg?.role === "OWNER";
+  const isAdmin = currentOrg?.role === "ADMIN";
+  const canManageTeam = isOwner || isAdmin;
 
   async function handleLogin(event: React.FormEvent) {
     event.preventDefault();
@@ -314,7 +493,7 @@ export default function Home() {
               <ShieldCheck size={15}/> Secure organization-scoped access
             </div>
           </div>
-          <p className="text-center text-xs mt-6" style={{ color: "#9299aa" }}>WorkSphere · Project management, in sync.</p>
+          <p className="text-center text-xs mt-6" style={{ color: "#9299aa" }}>WorkSphere Ã‚Â· Project management, in sync.</p>
         </div>
       </main>
     );
@@ -337,6 +516,9 @@ export default function Home() {
           { label: "Projects", icon: FolderKanban },
           { label: "My tasks", icon: ClipboardList },
           { label: "Activity", icon: Activity },
+          { label: "Analytics", icon: BriefcaseBusiness },
+          { label: "Notifications", icon: Bell },
+          { label: "Workflows", icon: Command },
         ].map(({ label, icon: Icon }) => (
           <button key={label} className={`nav-item ${activeNav === label ? "active" : ""}`}
             onClick={() => setActiveNav(label)}>
@@ -387,10 +569,568 @@ export default function Home() {
           {error && <div className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 flex items-center gap-2"><AlertCircle size={16}/>{error}<button className="ml-auto" onClick={() => setError("")}><X size={15}/></button></div>}
           {notice && <div className="mb-5 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-xs text-green-700 flex items-center gap-2"><CheckCircle2 size={16}/>{notice}<button className="ml-auto" onClick={() => setNotice("")}><X size={15}/></button></div>}
 
-          <div className="flex flex-wrap items-start justify-between gap-4 mb-8">
+          {activeNav === "Projects" ? (
+            <section>
+              <div className="flex flex-wrap justify-between items-start gap-4 mb-7">
+                <div>
+                  <div className="text-xs font-semibold mb-2" style={{ color: "#8b92a3" }}>WORKSPACE</div>
+                  <h1 className="text-3xl font-bold tracking-tight">Projects</h1>
+                  <p className="text-sm mt-2" style={{ color: "#858da0" }}>All projects in your organization.</p>
+                </div>
+                <button className="primary-btn flex items-center gap-2" onClick={() => setShowProjectModal(true)}>
+                  <Plus size={15}/> New project
+                </button>
+              </div>
+              {loading ? <div className="panel p-8 text-center text-sm">Loading projects...</div> :
+                projects.length === 0 ? <div className="panel p-10 text-center text-sm">No projects yet. Create your first project.</div> :
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                  {projects.map((project) => (
+                    <button key={project.id} onClick={() => { setSelectedProject(project.id); setActiveNav("Overview"); }}
+                      className="panel p-5 text-left hover:shadow-md transition">
+                      <div className="flex items-center justify-between mb-4">
+                        <div className="w-10 h-10 rounded-xl grid place-items-center" style={{ background: "#eeebff", color: "#705fe1" }}>
+                          <FolderKanban size={19}/>
+                        </div>
+                        <span className="text-[10px] font-semibold rounded-full px-2 py-1" style={{ background: "#f0edff", color: "#695be1" }}>{project.status}</span>
+                      </div>
+                      <h2 className="font-bold text-base">{project.name}</h2>
+                      <p className="text-xs mt-2 line-clamp-2" style={{ color: "#858da0" }}>{project.description || "No project description provided."}</p>
+                      <div className="flex items-center justify-between mt-5 pt-4 border-t text-xs" style={{ borderColor: "#edf0f5", color: "#858da0" }}>
+                        <span>{dateLabel(project.createdAt)}</span><span className="font-semibold" style={{ color: "#695be1" }}>Open project <ArrowRight size={12} className="inline"/></span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              }
+            </section>
+          ) : activeNav === "My tasks" ? (
+            <section>
+              <div className="mb-7">
+                <div className="text-xs font-semibold mb-2" style={{ color: "#8b92a3" }}>PERSONAL WORKSPACE</div>
+                <h1 className="text-3xl font-bold tracking-tight">My tasks</h1>
+                <p className="text-sm mt-2" style={{ color: "#858da0" }}>Tasks assigned to you in the currently selected project.</p>
+              </div>
+              <div className="panel p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+                  <div className="font-bold text-sm">{projects.find(p => p.id === selectedProject)?.name || "Selected project"}</div>
+                  <span className="text-xs" style={{ color: "#858da0" }}>{tasks.filter(t => t.assignee?.id === user?.id).length} assigned to you</span>
+                </div>
+                {tasks.filter(t => t.assignee?.id === user?.id).length === 0 ?
+                  <div className="text-center py-10 text-sm" style={{ color: "#9299aa" }}>No tasks assigned to you in this project.</div> :
+                  <div className="space-y-3">
+                    {tasks.filter(t => t.assignee?.id === user?.id).map(task => (
+                      <div key={task.id} className="rounded-xl border p-4 flex flex-wrap items-center justify-between gap-3" style={{ borderColor: "#edf0f5" }}>
+                        <div>
+                          <div className="font-semibold text-sm">{task.title}</div>
+                          <div className="text-xs mt-1" style={{ color: "#9299aa" }}>{task.description || "No description"}</div>
+                        </div>
+                        <div className="flex items-center gap-2 text-[10px]">
+                          <span className="rounded-full px-2 py-1" style={{ background: "#f0edff", color: "#695be1" }}>{task.status.replace("_", " ")}</span>
+                          <span style={{ color: PRIORITY_COLORS[task.priority] }}>{task.priority}</span>
+                          <span style={{ color: "#9299aa" }}>{dateLabel(task.dueDate)}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                }
+              </div>
+            </section>
+          ) : activeNav === "Activity" ? (
+            <section>
+              <div className="mb-7">
+                <div className="text-xs font-semibold mb-2" style={{ color: "#8b92a3" }}>WORKSPACE HISTORY</div>
+                <h1 className="text-3xl font-bold tracking-tight">Activity</h1>
+                <p className="text-sm mt-2" style={{ color: "#858da0" }}>Recent organization activity and updates.</p>
+              </div>
+              <div className="panel p-5">
+                {pageLoading ? <div className="py-10 text-center text-sm">Loading activity...</div> :
+                  activityItems.length === 0 ? <div className="py-10 text-center text-sm" style={{ color: "#9299aa" }}>No activity recorded yet.</div> :
+                  <div className="space-y-4">
+                    {activityItems.map((item) => (
+                      <div key={item.id} className="flex gap-3 border-b pb-4" style={{ borderColor: "#edf0f5" }}>
+                        <div className="w-9 h-9 rounded-full grid place-items-center shrink-0" style={{ background: "#eeebff", color: "#705fe1" }}><Activity size={16}/></div>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-sm font-semibold">{item.actor?.name || "Workspace member"}</div>
+                          <div className="text-xs mt-1" style={{ color: "#858da0" }}>{String(item.action || "Updated workspace").replaceAll("_", " ")}</div>
+                          <div className="text-xs mt-1" style={{ color: "#9299aa" }}>{item.project?.name || item.task?.title || "Organization"} Â· {item.createdAt ? new Date(item.createdAt).toLocaleString() : ""}</div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                }
+              </div>
+            </section>
+          ) : activeNav === "Analytics" ? (
+            <section>
+              <div className="mb-7">
+                <div className="text-xs font-semibold mb-2" style={{ color: "#8b92a3" }}>PROJECT PERFORMANCE</div>
+                <h1 className="text-3xl font-bold tracking-tight">Analytics</h1>
+                <p className="text-sm mt-2" style={{ color: "#858da0" }}>Live metrics for the currently selected project.</p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+                {[
+                  { label: "Organization projects", value: projects.length, detail: "Total projects" },
+                  { label: "Project tasks", value: tasks.length, detail: "Loaded tasks" },
+                  { label: "Completed", value: tasks.filter(t => t.status === "DONE").length, detail: "Done tasks" },
+                  { label: "Completion", value: tasks.length ? `${Math.round(tasks.filter(t => t.status === "DONE").length / tasks.length * 100)}%` : "0%", detail: "Selected project" },
+                ].map(metric => (
+                  <div key={metric.label} className="stat-card">
+                    <div className="text-xs" style={{ color: "#7f889a" }}>{metric.label}</div>
+                    <div className="text-3xl font-bold mt-3">{metric.value}</div>
+                    <div className="text-[10px] mt-2" style={{ color: "#9aa1b0" }}>{metric.detail}</div>
+                  </div>
+                ))}
+              </div>
+              <div className="panel p-5">
+                <h2 className="font-bold text-sm mb-4">Task status breakdown</h2>
+                <div className="space-y-4">
+                  {STATUSES.map(status => {
+                    const count = tasks.filter(task => task.status === status.id).length;
+                    const percentage = tasks.length ? count / tasks.length * 100 : 0;
+                    return <div key={status.id}>
+                      <div className="flex justify-between text-xs mb-2"><span>{status.label}</span><span>{count} Â· {Math.round(percentage)}%</span></div>
+                      <div className="h-2 rounded-full overflow-hidden" style={{ background: "#edf0f5" }}>
+                        <div className="h-full rounded-full" style={{ width: `${percentage}%`, background: status.color }}/>
+                      </div>
+                    </div>;
+                  })}
+                </div>
+              </div>
+            </section>
+          ) : activeNav === "Notifications" ? (
+            <section>
+              <div className="flex flex-wrap justify-between items-start gap-3 mb-7">
+                <div>
+                  <div className="text-xs font-semibold mb-2" style={{ color: "#8b92a3" }}>YOUR WORKSPACE</div>
+                  <h1 className="text-3xl font-bold tracking-tight">Notifications</h1>
+                  <p className="text-sm mt-2" style={{ color: "#858da0" }}>{unreadCount} unread notifications.</p>
+                </div>
+                <button className="secondary-btn" disabled={!unreadCount} onClick={markAllNotificationsRead}>Mark all as read</button>
+              </div>
+              <div className="panel p-5">
+                {pageLoading ? <div className="py-10 text-center text-sm">Loading notifications...</div> :
+                  notifications.length === 0 ? <div className="py-10 text-center text-sm" style={{ color: "#9299aa" }}>You're all caught up. No notifications.</div> :
+                  <div className="space-y-3">
+                    {notifications.map(item => (
+                      <div key={item.id} className="rounded-xl border p-4 flex flex-wrap items-center justify-between gap-3" style={{ borderColor: "#edf0f5", background: item.readAt ? "#fff" : "#f8f7ff" }}>
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold">{item.title || item.type || "Notification"}</div>
+                          <p className="text-xs mt-1" style={{ color: "#858da0" }}>{item.message || item.body || "You have a workspace update."}</p>
+                          <p className="text-[10px] mt-2" style={{ color: "#9299aa" }}>{item.createdAt ? new Date(item.createdAt).toLocaleString() : ""}</p>
+                        </div>
+                        {!item.readAt && <button className="secondary-btn !py-2" onClick={() => markNotificationRead(item.id)}>Mark read</button>}
+                      </div>
+                    ))}
+                  </div>
+                }
+              </div>
+            </section>
+          ) : activeNav === "Workflows" ? (
+            <section>
+              <div className="mb-7">
+                <div className="text-xs font-semibold mb-2" style={{ color: "#8b92a3" }}>WORKSPACE AUTOMATION</div>
+                <h1 className="text-3xl font-bold tracking-tight">Workflow rules</h1>
+                <p className="text-sm mt-2" style={{ color: "#858da0" }}>Manage saved workflow rules. Execution automation is not enabled in this build.</p>
+              </div>
+              <div className="panel p-5">
+                {pageLoading ? <div className="py-10 text-center text-sm">Loading workflow rules...</div> :
+                  workflowRules.length === 0 ? <div className="py-10 text-center text-sm" style={{ color: "#9299aa" }}>No workflow rules created yet.</div> :
+                  <div className="space-y-3">
+                    {workflowRules.map(rule => (
+                      <div key={rule.id} className="rounded-xl border p-4 flex flex-wrap items-center justify-between gap-3" style={{ borderColor: "#edf0f5" }}>
+                        <div>
+                          <div className="text-sm font-semibold">{rule.name}</div>
+                          <div className="text-xs mt-1" style={{ color: "#858da0" }}>Trigger: {rule.trigger}</div>
+                          <div className="text-[10px] mt-1" style={{ color: "#9299aa" }}>Created by {rule.creator?.name || "Workspace member"}</div>
+                        </div>
+                        <button className="secondary-btn !py-2" onClick={() => toggleWorkflow(rule)}>{rule.isActive ? "Disable rule" : "Enable rule"}</button>
+                      </div>
+                    ))}
+                  </div>
+                }
+              </div>
+            </section>
+          ) : activeNav === "Settings" ? (
+            <section>
+              <div className="mb-7">
+                <div className="text-xs font-semibold mb-2" style={{ color: "#8b92a3" }}>PREFERENCES & ACCOUNT</div>
+                <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
+                <p className="text-sm mt-2" style={{ color: "#858da0" }}>
+                  Manage your profile information and workspace details.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 mb-6">
+                <div className="panel p-6 xl:col-span-2">
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="w-11 h-11 rounded-xl grid place-items-center" style={{ background: "#eeebff", color: "#705fe1" }}>
+                      <Users size={21}/>
+                    </div>
+                    <div>
+                      <h2 className="font-bold text-base">Personal profile</h2>
+                      <p className="text-xs mt-1" style={{ color: "#9299aa" }}>Your account information</p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="rounded-xl p-4" style={{ background: "#f8f9fc" }}>
+                      <div className="text-xs mb-2" style={{ color: "#9299aa" }}>Full name</div>
+                      <div className="text-sm font-semibold">{user?.name || "Not available"}</div>
+                    </div>
+                    <div className="rounded-xl p-4" style={{ background: "#f8f9fc" }}>
+                      <div className="text-xs mb-2" style={{ color: "#9299aa" }}>Email address</div>
+                      <div className="text-sm font-semibold break-all">{user?.email || "Not available"}</div>
+                    </div>
+                    <div className="rounded-xl p-4 sm:col-span-2" style={{ background: "#f8f9fc" }}>
+                      <div className="text-xs mb-2" style={{ color: "#9299aa" }}>Account ID</div>
+                      <div className="text-xs font-mono break-all">{user?.id || "Not available"}</div>
+                    </div>
+                  </div>
+                  <p className="text-xs mt-4" style={{ color: "#9299aa" }}>
+                    Profile details are currently displayed in read-only mode.
+                  </p>
+                </div>
+
+                <div className="panel p-6">
+                  <div className="w-11 h-11 rounded-xl grid place-items-center mb-4" style={{ background: "#eaf8f1", color: "#219765" }}>
+                    <ShieldCheck size={21}/>
+                  </div>
+                  <h2 className="font-bold text-base">Account status</h2>
+                  <p className="text-xs mt-1" style={{ color: "#9299aa" }}>Your current session</p>
+                  <div className="flex items-center gap-2 mt-6 text-sm font-semibold">
+                    <span className="w-2 h-2 rounded-full" style={{ background: "#22a06b" }}/>
+                    Signed in
+                  </div>
+                  <div className="text-xs mt-2" style={{ color: "#9299aa" }}>Your WorkSphere account is active in this session.</div>
+                </div>
+              </div>
+
+              <div className="panel p-6 mb-6">
+                <div className="flex items-center gap-3 mb-5">
+                  <div className="w-11 h-11 rounded-xl grid place-items-center" style={{ background: "#fff4e8", color: "#d58b35" }}>
+                    <BriefcaseBusiness size={21}/>
+                  </div>
+                  <div>
+                    <h2 className="font-bold text-base">Workspace information</h2>
+                    <p className="text-xs mt-1" style={{ color: "#9299aa" }}>Your current organization</p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="rounded-xl p-4" style={{ background: "#f8f9fc" }}>
+                    <div className="text-xs mb-2" style={{ color: "#9299aa" }}>Organization name</div>
+                    <div className="text-sm font-semibold">{currentOrg?.name || "No workspace selected"}</div>
+                  </div>
+                  <div className="rounded-xl p-4" style={{ background: "#f8f9fc" }}>
+                    <div className="text-xs mb-2" style={{ color: "#9299aa" }}>Your workspace role</div>
+                    <div className="text-sm font-semibold">{currentOrg?.role || "Not available"}</div>
+                  </div>
+                  <div className="rounded-xl p-4 sm:col-span-2" style={{ background: "#f8f9fc" }}>
+                    <div className="text-xs mb-2" style={{ color: "#9299aa" }}>Organization ID</div>
+                    <div className="text-xs font-mono break-all">{currentOrg?.id || "Not available"}</div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="panel p-6">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <h2 className="font-bold text-base">Sign out</h2>
+                    <p className="text-xs mt-1" style={{ color: "#9299aa" }}>
+                      End your current WorkSphere session on this device.
+                    </p>
+                  </div>
+                  <button
+                    className="secondary-btn flex items-center gap-2"
+                    onClick={logout}
+                  >
+                    <LogOut size={15}/> Sign out
+                  </button>
+                </div>
+              </div>
+            </section>
+          ) : activeNav === "Settings" ? (
+            <section>
+              <div className="mb-7">
+                <div className="text-xs font-semibold mb-2" style={{ color: "#8b92a3" }}>PREFERENCES & ACCOUNT</div>
+                <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
+                <p className="text-sm mt-2" style={{ color: "#858da0" }}>
+                  Manage your profile information and workspace details.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 mb-6">
+                <div className="panel p-6 xl:col-span-2">
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="w-11 h-11 rounded-xl grid place-items-center" style={{ background: "#eeebff", color: "#705fe1" }}>
+                      <Users size={21}/>
+                    </div>
+                    <div>
+                      <h2 className="font-bold text-base">Personal profile</h2>
+                      <p className="text-xs mt-1" style={{ color: "#9299aa" }}>Your account information</p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="rounded-xl p-4" style={{ background: "#f8f9fc" }}>
+                      <div className="text-xs mb-2" style={{ color: "#9299aa" }}>Full name</div>
+                      <div className="text-sm font-semibold">{user?.name || "Not available"}</div>
+                    </div>
+                    <div className="rounded-xl p-4" style={{ background: "#f8f9fc" }}>
+                      <div className="text-xs mb-2" style={{ color: "#9299aa" }}>Email address</div>
+                      <div className="text-sm font-semibold break-all">{user?.email || "Not available"}</div>
+                    </div>
+                    <div className="rounded-xl p-4 sm:col-span-2" style={{ background: "#f8f9fc" }}>
+                      <div className="text-xs mb-2" style={{ color: "#9299aa" }}>Account ID</div>
+                      <div className="text-xs font-mono break-all">{user?.id || "Not available"}</div>
+                    </div>
+                  </div>
+                  <p className="text-xs mt-4" style={{ color: "#9299aa" }}>
+                    Profile details are currently displayed in read-only mode.
+                  </p>
+                </div>
+
+                <div className="panel p-6">
+                  <div className="w-11 h-11 rounded-xl grid place-items-center mb-4" style={{ background: "#eaf8f1", color: "#219765" }}>
+                    <ShieldCheck size={21}/>
+                  </div>
+                  <h2 className="font-bold text-base">Account status</h2>
+                  <p className="text-xs mt-1" style={{ color: "#9299aa" }}>Your current session</p>
+                  <div className="flex items-center gap-2 mt-6 text-sm font-semibold">
+                    <span className="w-2 h-2 rounded-full" style={{ background: "#22a06b" }}/>
+                    Signed in
+                  </div>
+                  <div className="text-xs mt-2" style={{ color: "#9299aa" }}>Your WorkSphere account is active in this session.</div>
+                </div>
+              </div>
+
+              <div className="panel p-6 mb-6">
+                <div className="flex items-center gap-3 mb-5">
+                  <div className="w-11 h-11 rounded-xl grid place-items-center" style={{ background: "#fff4e8", color: "#d58b35" }}>
+                    <BriefcaseBusiness size={21}/>
+                  </div>
+                  <div>
+                    <h2 className="font-bold text-base">Workspace information</h2>
+                    <p className="text-xs mt-1" style={{ color: "#9299aa" }}>Your current organization</p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="rounded-xl p-4" style={{ background: "#f8f9fc" }}>
+                    <div className="text-xs mb-2" style={{ color: "#9299aa" }}>Organization name</div>
+                    <div className="text-sm font-semibold">{currentOrg?.name || "No workspace selected"}</div>
+                  </div>
+                  <div className="rounded-xl p-4" style={{ background: "#f8f9fc" }}>
+                    <div className="text-xs mb-2" style={{ color: "#9299aa" }}>Your workspace role</div>
+                    <div className="text-sm font-semibold">{currentOrg?.role || "Not available"}</div>
+                  </div>
+                  <div className="rounded-xl p-4 sm:col-span-2" style={{ background: "#f8f9fc" }}>
+                    <div className="text-xs mb-2" style={{ color: "#9299aa" }}>Organization ID</div>
+                    <div className="text-xs font-mono break-all">{currentOrg?.id || "Not available"}</div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="panel p-6">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <h2 className="font-bold text-base">Sign out</h2>
+                    <p className="text-xs mt-1" style={{ color: "#9299aa" }}>
+                      End your current WorkSphere session on this device.
+                    </p>
+                  </div>
+                  <button
+                    className="secondary-btn flex items-center gap-2"
+                    onClick={logout}
+                  >
+                    <LogOut size={15}/> Sign out
+                  </button>
+                </div>
+              </div>
+            </section>
+          ) : activeNav === "Team" ? (
+            <section>
+              <div className="flex flex-wrap items-start justify-between gap-4 mb-7">
+                <div>
+                  <div className="text-xs font-semibold mb-2" style={{ color: "#8b92a3" }}>
+                    ORGANIZATION MANAGEMENT
+                  </div>
+                  <h1 className="text-[28px] sm:text-[32px] font-bold tracking-tight">
+                    Your team
+                  </h1>
+                  <p className="text-sm mt-2" style={{ color: "#858da0" }}>
+                    Manage your organization members and access roles.
+                  </p>
+                </div>
+
+                <button
+                  className="secondary-btn flex items-center gap-2"
+                  onClick={loadMembers}
+                  disabled={teamLoading}
+                >
+                  <RefreshCw size={15} className={teamLoading ? "animate-spin" : ""} />
+                  Refresh members
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+                <div className="stat-card">
+                  <div className="text-xs" style={{ color: "#7f889a" }}>Total members</div>
+                  <div className="text-3xl font-bold mt-3">{teamMembers.length}</div>
+                  <div className="text-[10px] mt-2" style={{ color: "#9aa1b0" }}>In this organization</div>
+                </div>
+
+                <div className="stat-card">
+                  <div className="text-xs" style={{ color: "#7f889a" }}>Active members</div>
+                  <div className="text-3xl font-bold mt-3">
+                    {teamMembers.filter((member) => member.user.isActive).length}
+                  </div>
+                  <div className="text-[10px] mt-2" style={{ color: "#9aa1b0" }}>Accounts currently active</div>
+                </div>
+
+                <div className="stat-card">
+                  <div className="text-xs" style={{ color: "#7f889a" }}>Your workspace role</div>
+                  <div className="text-xl font-bold mt-4">{currentOrg?.role || "MEMBER"}</div>
+                  <div className="text-[10px] mt-2" style={{ color: "#9aa1b0" }}>
+                    {canManageTeam ? "Team management access" : "Standard workspace access"}
+                  </div>
+                </div>
+              </div>
+
+              <section className="panel p-5">
+                <div className="flex items-center justify-between gap-3 mb-5">
+                  <div>
+                    <h2 className="font-bold text-[15px]">Organization members</h2>
+                    <p className="text-xs mt-1" style={{ color: "#9098a8" }}>
+                      People with access to this workspace
+                    </p>
+                  </div>
+                  <Users size={20} style={{ color: "#705fe1" }} />
+                </div>
+
+                {teamLoading ? (
+                  <div className="text-center py-12 text-sm" style={{ color: "#9299aa" }}>
+                    Loading team members...
+                  </div>
+                ) : teamMembers.length === 0 ? (
+                  <div className="text-center py-12">
+                    <Users size={30} className="mx-auto mb-3" style={{ color: "#b5b9c7" }} />
+                    <p className="text-sm font-semibold">No members found</p>
+                    <p className="text-xs mt-1" style={{ color: "#9299aa" }}>
+                      This organization does not have any listed members.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {teamMembers.map((member) => {
+                      const isSelf = member.user.id === user.id;
+                      const canManageTarget =
+                        canManageTeam &&
+                        !isSelf &&
+                        (isOwner || !["OWNER", "ADMIN"].includes(member.role));
+
+                      const roleOptions = isOwner
+                        ? ["OWNER", "ADMIN", "PROJECT_MANAGER", "MEMBER", "AUDITOR"]
+                        : ["PROJECT_MANAGER", "MEMBER", "AUDITOR"];
+
+                      return (
+                        <div
+                          key={member.user.id}
+                          className="flex flex-col sm:flex-row sm:items-center gap-4 rounded-xl border p-4"
+                          style={{ borderColor: "#edf0f5" }}
+                        >
+                          <div
+                            className="w-11 h-11 rounded-full grid place-items-center text-xs font-bold shrink-0"
+                            style={{ background: "#eeeaff", color: "#6658d5" }}
+                          >
+                            {initials(member.user.name)}
+                          </div>
+
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-sm font-semibold">
+                                {member.user.name}
+                              </span>
+                              {isSelf && (
+                                <span className="text-[9px] px-2 py-1 rounded-md"
+                                  style={{ background: "#eeeaff", color: "#6658d5" }}>
+                                  YOU
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-xs mt-1 truncate" style={{ color: "#9299aa" }}>
+                              {member.user.email}
+                            </div>
+                            <div className="text-[10px] mt-2" style={{ color: "#a0a6b4" }}>
+                              Joined {member.joinedAt
+                                ? new Date(member.joinedAt).toLocaleDateString()
+                                : "Ã¢â‚¬â€"}
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className="text-[10px] font-semibold px-2.5 py-1.5 rounded-lg"
+                              style={{
+                                background: member.user.isActive ? "#e6f7ef" : "#fff0f0",
+                                color: member.user.isActive ? "#27835f" : "#c0525b",
+                              }}
+                            >
+                              {member.user.isActive ? "Active" : "Inactive"}
+                            </span>
+
+                            {canManageTarget ? (
+                              <>
+                                <select
+                                  className="field !w-auto !py-2 text-xs"
+                                  value={member.role}
+                                  disabled={teamBusyId === member.user.id}
+                                  onChange={(event) =>
+                                    changeMemberRole(member, event.target.value)
+                                  }
+                                >
+                                  {roleOptions.map((role) => (
+                                    <option key={role} value={role}>{role.replace("_", " ")}</option>
+                                  ))}
+                                </select>
+
+                                <button
+                                  className="secondary-btn !py-2 !px-3 text-xs"
+                                  disabled={teamBusyId === member.user.id}
+                                  onClick={() => removeMember(member)}
+                                  style={{ color: "#c0525b" }}
+                                >
+                                  {teamBusyId === member.user.id ? "Please wait..." : "Remove"}
+                                </button>
+                              </>
+                            ) : (
+                              <span
+                                className="text-[10px] font-semibold px-3 py-2 rounded-lg"
+                                style={{ background: "#f1f2f7", color: "#737d90" }}
+                              >
+                                {member.role.replace("_", " ")}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+
+              <div className="mt-5 text-xs" style={{ color: "#9299aa" }}>
+                {canManageTeam
+                  ? "You can manage member access according to your organization role."
+                  : "Contact an organization owner or admin to change member access."}
+              </div>
+            </section>
+          ) : (
+            <>
+            <div className="flex flex-wrap items-start justify-between gap-4 mb-8">
             <div>
               <div className="text-xs font-semibold mb-2" style={{ color: "#8b92a3" }}>SUNDAY, {new Date().toLocaleDateString("en", { month: "long", day: "numeric", year: "numeric" }).toUpperCase()}</div>
-              <h1 className="text-[28px] sm:text-[32px] font-bold tracking-tight">Good to see you, {user.name?.split(" ")[0]} <span>✦</span></h1>
+              <h1 className="text-[28px] sm:text-[32px] font-bold tracking-tight">Good to see you, {user.name?.split(" ")[0]} <span>Ã¢Å“Â¦</span></h1>
               <p className="text-sm mt-2" style={{ color: "#858da0" }}>Here's what's happening across your workspace today.</p>
             </div>
             <div className="flex gap-2">
@@ -523,9 +1263,11 @@ export default function Home() {
           </section>
 
           <div className="flex items-center justify-between mt-6 text-[10px]" style={{ color: "#a1a7b4" }}>
-            <span>WorkSphere · Organization-scoped workspace</span>
+            <span>WorkSphere Ã‚Â· Organization-scoped workspace</span>
             <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500"/> API connected</span>
           </div>
+            </>
+          )}
         </div>
       </main>
 

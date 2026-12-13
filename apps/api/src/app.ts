@@ -1,4 +1,4 @@
-﻿import express from "express";
+import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
@@ -7,6 +7,7 @@ import { authRouter } from "./routes/auth";
 import { organizationRouter } from "./routes/organizations";
 import { projectRouter } from "./routes/projects";
 import { taskRouter } from "./routes/tasks";
+import { workspaceRouter } from "./routes/workspace";
 
 export const app = express();
 
@@ -69,6 +70,7 @@ app.use("/api/v1/auth", authRouter);
 app.use("/api/v1/organizations", organizationRouter);
 app.use("/api/v1/projects", projectRouter);
 app.use("/api/v1/tasks", taskRouter);
+app.use("/api/v1/workspace", workspaceRouter);
 
 app.use((req, res) => {
   res.status(404).json({
@@ -89,4 +91,3 @@ app.use((
     message: "An unexpected error occurred.",
   });
 });
-
