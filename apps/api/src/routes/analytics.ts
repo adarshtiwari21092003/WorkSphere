@@ -20,17 +20,6 @@ analyticsRouter.get("/summary", async (req, res) => {
     return;
   }
 
-  const serviceUrl = process.env.ANALYTICS_SERVICE_URL;
-  const serviceKey = process.env.ANALYTICS_API_KEY;
-
-  if (!serviceUrl || !serviceKey) {
-    res.status(503).json({
-      error: "ANALYTICS_NOT_CONFIGURED",
-      message: "Analytics service configuration is unavailable.",
-    });
-    return;
-  }
-
   try {
     const where = {
       project: {
@@ -58,49 +47,55 @@ analyticsRouter.get("/summary", async (req, res) => {
       },
     });
 
-    const response = await fetch(
-      `${serviceUrl.replace(/\/+$/, "")}/v1/analytics/summary`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Service-Key": serviceKey,
-        },
-        body: JSON.stringify({
-          tasks: tasks.map((task) => ({
-            status: task.status,
-            priority: task.priority,
-            project_id: task.projectId,
-            assignee_id: task.assigneeId,
-          })),
-        }),
-        signal: AbortSignal.timeout(5000),
-      },
-    );
+    const by_status: Record<string, number> = {};
+    const by_priority: Record<string, number> = {};
+    const projects = new Set<string>();
 
-    if (!response.ok) {
-      console.error(
-        `[ANALYTICS_UPSTREAM] Service returned HTTP ${response.status}`,
-      );
+    let assigned_tasks = 0;
+    let unassigned_tasks = 0;
+    let completed_tasks = 0;
 
-      res.status(502).json({
-        error: "ANALYTICS_SERVICE_ERROR",
-        message: "Unable to retrieve analytics summary.",
-      });
-      return;
+    for (const task of tasks) {
+      by_status[task.status] = (by_status[task.status] || 0) + 1;
+      by_priority[task.priority] =
+        (by_priority[task.priority] || 0) + 1;
+
+      projects.add(task.projectId);
+
+      if (task.assigneeId) {
+        assigned_tasks++;
+      } else {
+        unassigned_tasks++;
+      }
+
+      if (task.status === "DONE") {
+        completed_tasks++;
+      }
     }
 
-    const summary = await response.json();
-    res.status(200).json(summary);
+    const completion_rate_percent =
+      total === 0
+        ? 0
+        : Math.round((completed_tasks / total) * 100);
+
+    res.status(200).json({
+      total_tasks: total,
+      by_status,
+      completion_rate_percent,
+      unique_projects: projects.size,
+      by_priority,
+      assigned_tasks,
+      unassigned_tasks,
+    });
   } catch (error) {
     console.error(
       "[ANALYTICS_ERROR]",
       error instanceof Error ? error.message : "Unknown error",
     );
 
-    res.status(503).json({
-      error: "ANALYTICS_UNAVAILABLE",
-      message: "Analytics is temporarily unavailable.",
+    res.status(500).json({
+      error: "ANALYTICS_FAILED",
+      message: "Unable to calculate analytics summary.",
     });
   }
 });
