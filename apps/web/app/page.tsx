@@ -48,7 +48,7 @@ const STATUSES = [
   { id: "BACKLOG", label: "Backlog", color: "#9299aa" },
   { id: "TODO", label: "To do", color: "#6684df" },
   { id: "IN_PROGRESS", label: "In progress", color: "#e4a33e" },
-  { id: "IN_REVIEW", label: "In review", color: "#9874dc" },
+  { id: "IN_REVIEW", label: "In review", color: "#3269f5" },
   { id: "DONE", label: "Done", color: "#40a982" },
 ];
 
@@ -547,120 +547,202 @@ export default function Home() {
 
   if (!token || !user) {
     return (
-      <main className="min-h-screen flex items-center justify-center px-5 py-12"
-        style={{ background: "radial-gradient(circle at 15% 15%,#e6e2ff,transparent 35%),radial-gradient(circle at 90% 85%,#dceeff,transparent 30%),#f7f8fc" }}>
-        <div className="w-full max-w-[430px]">
-          <div className="flex items-center justify-center gap-3 mb-8">
+      <main className="ws-auth">
+        <header className="ws-auth-header">
+          <div className="ws-auth-brand">
             <div className="brand-mark text-white">W</div>
-            <span className="text-2xl font-extrabold tracking-tight">WorkSphere</span>
+            <span>WorkSphere</span>
           </div>
-          <div className="panel p-8 sm:p-9">
-            <div className="mb-7">
-              <div className="text-xs font-bold uppercase tracking-[.18em] mb-3" style={{ color: "#7569e8" }}>
-                Your workspace, connected
-              </div>
-              <h1 className="text-3xl font-bold tracking-tight">
-                {authMode === "register" ? "Create your account" : "Welcome back"}
-              </h1>
-              <p className="text-sm mt-2" style={{ color: "#7b8497" }}>
-                {authMode === "register"
-                  ? "Set up your account and organization."
-                  : "Sign in to continue to your organization."}
-              </p>
+          <div className="ws-auth-header-note">
+            A clearer way to work together.
+          </div>
+        </header>
+
+        <section className="ws-auth-grid">
+          <div className="ws-auth-intro">
+            <div className="ws-auth-eyebrow">
+              <span className="ws-auth-eyebrow-dot" />
+              THE WORKSPACE FOR TEAMS
             </div>
 
-            <div className="grid grid-cols-2 gap-2 p-1 rounded-xl mb-6" style={{ background: "#f0efff" }}>
-              <button type="button"
-                onClick={() => { setAuthMode("login"); setError(""); }}
-                className="py-2.5 rounded-lg text-sm font-semibold transition-all"
-                style={{
-                  background: authMode === "login" ? "#ffffff" : "transparent",
-                  color: authMode === "login" ? "#6255dc" : "#858da0",
-                  boxShadow: authMode === "login" ? "0 1px 5px rgba(40,40,80,.10)" : "none"
-                }}>
-                Sign In
-              </button>
-              <button type="button"
-                onClick={() => { setAuthMode("register"); setError(""); }}
-                className="py-2.5 rounded-lg text-sm font-semibold transition-all"
-                style={{
-                  background: authMode === "register" ? "#ffffff" : "transparent",
-                  color: authMode === "register" ? "#6255dc" : "#858da0",
-                  boxShadow: authMode === "register" ? "0 1px 5px rgba(40,40,80,.10)" : "none"
-                }}>
-                Create Account
-              </button>
+            <h1 className="ws-auth-heading">
+              Great work starts with
+              <span> better teamwork.</span>
+            </h1>
+
+            <p className="ws-auth-description">
+              Bring your projects, people and everyday work together.
+              Stay focused, keep everyone aligned and move forward with confidence.
+            </p>
+
+            <div className="ws-auth-features">
+              <div className="ws-auth-feature">
+                <span className="ws-auth-feature-icon"><LayoutDashboard size={18}/></span>
+                <div>
+                  <strong>One connected workspace</strong>
+                  <small>Projects and tasks in one place</small>
+                </div>
+              </div>
+              <div className="ws-auth-feature">
+                <span className="ws-auth-feature-icon"><Activity size={18}/></span>
+                <div>
+                  <strong>Clarity at every step</strong>
+                  <small>Track progress without the noise</small>
+                </div>
+              </div>
+              <div className="ws-auth-feature">
+                <span className="ws-auth-feature-icon"><ShieldCheck size={18}/></span>
+                <div>
+                  <strong>Built for your organization</strong>
+                  <small>Secure, organization-scoped access</small>
+                </div>
+              </div>
             </div>
 
-            <form onSubmit={authMode === "register" ? handleRegister : handleLogin} className="space-y-4">
-              {authMode === "register" && (
-                <>
-                  <div>
-                    <label className="block text-xs font-semibold mb-2">Full name</label>
-                    <input className="field" type="text" required minLength={2} maxLength={80}
-                      value={registerName}
-                      onChange={(e) => setRegisterName(e.target.value)}
-                      placeholder="Your full name" />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold mb-2">Organization name</label>
-                    <input className="field" type="text" required minLength={2} maxLength={80}
-                      value={registerOrganization}
-                      onChange={(e) => setRegisterOrganization(e.target.value)}
-                      placeholder="Your company or team" />
-                  </div>
-                </>
-              )}
+            <div className="ws-auth-preview">
+              <div className="ws-auth-preview-top">
+                <div>
+                  <span className="ws-auth-preview-label">WORKSPACE OVERVIEW</span>
+                  <strong>Your team, in sync.</strong>
+                </div>
+                <span className="ws-auth-preview-live">
+                  <span /> LIVE
+                </span>
+              </div>
+              <div className="ws-auth-preview-stats">
+                <div>
+                  <span className="ws-auth-preview-number">Projects</span>
+                  <strong>Organized</strong>
+                </div>
+                <div>
+                  <span className="ws-auth-preview-number">Tasks</span>
+                  <strong>On track</strong>
+                </div>
+                <div>
+                  <span className="ws-auth-preview-number">Team</span>
+                  <strong>Connected</strong>
+                </div>
+              </div>
+              <div className="ws-auth-preview-line">
+                <span />
+                <span />
+                <span />
+              </div>
+            </div>
+          </div>
 
-              <div>
-                <label className="block text-xs font-semibold mb-2">Email address</label>
-                <input className="field" type="email" required maxLength={254}
-                  value={loginEmail}
-                  onChange={(e) => setLoginEmail(e.target.value)}
-                  placeholder="you@company.com" />
+          <div className="ws-auth-form-wrap">
+            <div className="ws-auth-card">
+              <div className="ws-auth-card-heading">
+                <span className="ws-auth-card-kicker">
+                  {authMode === "register" ? "GET STARTED" : "WELCOME BACK"}
+                </span>
+                <h2>
+                  {authMode === "register" ? "Create your account" : "Sign in to your workspace"}
+                </h2>
+                <p>
+                  {authMode === "register"
+                    ? "Set up your account and bring your team together."
+                    : "Enter your details to continue where you left off."}
+                </p>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold mb-2">Password</label>
-                <input className="field" type="password" required
-                  minLength={authMode === "register" ? 10 : 1}
-                  maxLength={128}
-                  value={loginPassword}
-                  onChange={(e) => setLoginPassword(e.target.value)}
-                  placeholder={authMode === "register" ? "Minimum 10 characters" : "Enter your password"} />
+              <div className="ws-auth-tabs">
+                <button
+                  type="button"
+                  onClick={() => { setAuthMode("login"); setError(""); }}
+                  className={authMode === "login" ? "active" : ""}
+                >
+                  Sign in
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setAuthMode("register"); setError(""); }}
+                  className={authMode === "register" ? "active" : ""}
+                >
+                  Create account
+                </button>
+              </div>
+
+              <form onSubmit={authMode === "register" ? handleRegister : handleLogin}
+                className="ws-auth-fields">
+
                 {authMode === "register" && (
-                  <p className="text-[11px] mt-2" style={{ color: "#9299aa" }}>
-                    Password must contain at least 10 characters.
+                  <>
+                    <div>
+                      <label className="ws-auth-label">Full name</label>
+                      <input className="field" type="text" required minLength={2} maxLength={80}
+                        value={registerName}
+                        onChange={(e) => setRegisterName(e.target.value)}
+                        placeholder="Your full name" />
+                    </div>
+                    <div>
+                      <label className="ws-auth-label">Organization name</label>
+                      <input className="field" type="text" required minLength={2} maxLength={80}
+                        value={registerOrganization}
+                        onChange={(e) => setRegisterOrganization(e.target.value)}
+                        placeholder="Your company or team" />
+                    </div>
+                  </>
+                )}
+
+                <div>
+                  <label className="ws-auth-label">Email address</label>
+                  <input className="field" type="email" required maxLength={254}
+                    value={loginEmail}
+                    onChange={(e) => setLoginEmail(e.target.value)}
+                    placeholder="you@company.com" />
+                </div>
+
+                <div>
+                  <label className="ws-auth-label">Password</label>
+                  <input className="field" type="password" required
+                    minLength={authMode === "register" ? 10 : 1}
+                    maxLength={128}
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                    placeholder={authMode === "register" ? "Minimum 10 characters" : "Enter your password"} />
+                  {authMode === "register" && (
+                    <p className="ws-auth-hint">
+                      Password must contain at least 10 characters.
+                    </p>
+                  )}
+                </div>
+
+                {error && (
+                  <p className="ws-auth-error">
+                    <AlertCircle size={15}/>{error}
                   </p>
                 )}
+
+                <button type="submit" className="ws-auth-submit" disabled={loginLoading}>
+                  {loginLoading
+                    ? (authMode === "register" ? "Creating account..." : "Signing in...")
+                    : authMode === "register"
+                      ? <>Create WorkSphere account <ArrowRight size={17}/></>
+                      : <>Sign in to WorkSphere <ArrowRight size={17}/></>}
+                </button>
+              </form>
+
+              <div className="ws-auth-security">
+                <ShieldCheck size={16}/>
+                <span>Secure organization-scoped access</span>
               </div>
-
-              {error && (
-                <p className="text-xs text-red-600 flex gap-2">
-                  <AlertCircle size={15}/>{error}
-                </p>
-              )}
-
-              <button type="submit"
-                className="primary-btn w-full py-3 flex items-center justify-center gap-2"
-                disabled={loginLoading}>
-                {loginLoading
-                  ? (authMode === "register" ? "Creating account..." : "Signing in...")
-                  : authMode === "register"
-                    ? <>Create WorkSphere Account <ArrowRight size={16}/></>
-                    : <>Sign in to WorkSphere <ArrowRight size={16}/></>}
-              </button>
-            </form>
-            <div className="mt-7 pt-5 border-t text-xs flex items-center justify-center gap-2" style={{ borderColor: "#edf0f5", color: "#8790a2" }}>
-              <ShieldCheck size={15}/> Secure organization-scoped access
             </div>
+
+            <p className="ws-auth-form-foot">
+              By continuing, you agree to use your organization's workspace responsibly.
+            </p>
           </div>
-          <p className="text-center text-xs mt-6" style={{ color: "#9299aa" }}>WorkSphere | Project management, in sync.</p>
-        </div>
+        </section>
+
+        <footer className="ws-auth-footer">
+          <span>© {new Date().getFullYear()} WorkSphere</span>
+          <span>Project management, in sync.</span>
+        </footer>
       </main>
     );
   }
-
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -668,7 +750,7 @@ export default function Home() {
           <div className="brand-mark">W</div>
           <div className="brand-label">
             <div className="font-extrabold tracking-tight text-[17px]">WorkSphere</div>
-            <div className="text-[10px] text-indigo-200 tracking-[.14em] uppercase">Work in sync</div>
+            <div className="text-[10px] text-blue-600 tracking-[.14em] uppercase">Work in sync</div>
           </div>
         </div>
 
@@ -700,10 +782,10 @@ export default function Home() {
         ))}
 
         <div className="mt-auto">
-          <div className="rounded-xl p-3 mb-4 org-label" style={{ background: "#252640" }}>
-            <div className="text-[10px] uppercase tracking-wider text-[#999bb7] mb-2">Current organization</div>
+          <div className="rounded-xl p-3 mb-4 org-label" style={{ background: "#f3f7ff" }}>
+            <div className="text-[10px] uppercase tracking-wider text-[#7b879b] mb-2">Current organization</div>
             <div className="text-xs font-semibold truncate">{currentOrg?.name || "Workspace"}</div>
-            <div className="text-[10px] text-[#999bb7] mt-1">{currentOrg?.role || "Member"}</div>
+            <div className="text-[10px] text-[#7b879b] mt-1">{currentOrg?.role || "Member"}</div>
           </div>
           <button className="nav-item" onClick={logout}><LogOut size={17}/><span className="nav-label">Sign out</span></button>
         </div>
@@ -714,7 +796,7 @@ export default function Home() {
           <div className="flex items-center gap-3 min-w-0">
             <div className="mobile-hide text-xs" style={{ color: "#9aa1b0" }}>Workspace /</div>
             <div className="text-sm font-semibold truncate">{activeNav}</div>
-            <span className="mobile-hide text-[10px] px-2 py-1 rounded-md font-semibold" style={{ background: "#f0edff", color: "#695be1" }}>LIVE</span>
+            <span className="mobile-hide text-[10px] px-2 py-1 rounded-md font-semibold" style={{ background: "#edf3ff", color: "#3269f5" }}>LIVE</span>
           </div>
           <div className="flex items-center gap-3">
             <select className="field !w-auto !py-2 text-xs max-w-[170px]" value={orgId}
@@ -723,7 +805,7 @@ export default function Home() {
             </select>
             <button className="secondary-btn !p-2" onClick={refresh} title="Refresh workspace"><RefreshCw size={15} className={busy ? "animate-spin" : ""}/></button>
             <div className="w-8 h-8 rounded-full grid place-items-center text-xs font-bold"
-              style={{ background: "#e8e5ff", color: "#5e50d4" }}>{initials(user.name)}</div>
+              style={{ background: "#e7efff", color: "#2858df" }}>{initials(user.name)}</div>
           </div>
         </header>
 
@@ -750,15 +832,15 @@ export default function Home() {
                     <button key={project.id} onClick={() => { setSelectedProject(project.id); setActiveNav("Overview"); }}
                       className="panel p-5 text-left hover:shadow-md transition">
                       <div className="flex items-center justify-between mb-4">
-                        <div className="w-10 h-10 rounded-xl grid place-items-center" style={{ background: "#eeebff", color: "#705fe1" }}>
+                        <div className="w-10 h-10 rounded-xl grid place-items-center" style={{ background: "#edf3ff", color: "#3269f5" }}>
                           <FolderKanban size={19}/>
                         </div>
-                        <span className="text-[10px] font-semibold rounded-full px-2 py-1" style={{ background: "#f0edff", color: "#695be1" }}>{project.status}</span>
+                        <span className="text-[10px] font-semibold rounded-full px-2 py-1" style={{ background: "#edf3ff", color: "#3269f5" }}>{project.status}</span>
                       </div>
                       <h2 className="font-bold text-base">{project.name}</h2>
                       <p className="text-xs mt-2 line-clamp-2" style={{ color: "#858da0" }}>{project.description || "No project description provided."}</p>
                       <div className="flex items-center justify-between mt-5 pt-4 border-t text-xs" style={{ borderColor: "#edf0f5", color: "#858da0" }}>
-                        <span>{dateLabel(project.createdAt)}</span><span className="font-semibold" style={{ color: "#695be1" }}>Open project <ArrowRight size={12} className="inline"/></span>
+                        <span>{dateLabel(project.createdAt)}</span><span className="font-semibold" style={{ color: "#3269f5" }}>Open project <ArrowRight size={12} className="inline"/></span>
                       </div>
                     </button>
                   ))}
@@ -787,7 +869,7 @@ export default function Home() {
                           <div className="text-xs mt-1" style={{ color: "#9299aa" }}>{task.description || "No description"}</div>
                         </div>
                         <div className="flex items-center gap-2 text-[10px]">
-                          <span className="rounded-full px-2 py-1" style={{ background: "#f0edff", color: "#695be1" }}>{task.status.replace("_", " ")}</span>
+                          <span className="rounded-full px-2 py-1" style={{ background: "#edf3ff", color: "#3269f5" }}>{task.status.replace("_", " ")}</span>
                           <span style={{ color: PRIORITY_COLORS[task.priority] }}>{task.priority}</span>
                           <span style={{ color: "#9299aa" }}>{dateLabel(task.dueDate)}</span>
                         </div>
@@ -810,7 +892,7 @@ export default function Home() {
                   <div className="space-y-4">
                     {activityItems.map((item) => (
                       <div key={item.id} className="flex gap-3 border-b pb-4" style={{ borderColor: "#edf0f5" }}>
-                        <div className="w-9 h-9 rounded-full grid place-items-center shrink-0" style={{ background: "#eeebff", color: "#705fe1" }}><Activity size={16}/></div>
+                        <div className="w-9 h-9 rounded-full grid place-items-center shrink-0" style={{ background: "#edf3ff", color: "#3269f5" }}><Activity size={16}/></div>
                         <div className="min-w-0 flex-1">
                           <div className="text-sm font-semibold">{item.actor?.name || "Workspace member"}</div>
                           <div className="text-xs mt-1" style={{ color: "#858da0" }}>{String(item.action || "Updated workspace").replaceAll("_", " ")}</div>
@@ -994,7 +1076,7 @@ export default function Home() {
               <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 mb-6">
                 <div className="panel p-6 xl:col-span-2">
                   <div className="flex items-center gap-3 mb-6">
-                    <div className="w-11 h-11 rounded-xl grid place-items-center" style={{ background: "#eeebff", color: "#705fe1" }}>
+                    <div className="w-11 h-11 rounded-xl grid place-items-center" style={{ background: "#edf3ff", color: "#3269f5" }}>
                       <Users size={21}/>
                     </div>
                     <div>
@@ -1137,7 +1219,7 @@ export default function Home() {
                       People with access to this workspace
                     </p>
                   </div>
-                  <Users size={20} style={{ color: "#705fe1" }} />
+                  <Users size={20} style={{ color: "#3269f5" }} />
                 </div>
 
                 {teamLoading ? (
@@ -1173,7 +1255,7 @@ export default function Home() {
                         >
                           <div
                             className="w-11 h-11 rounded-full grid place-items-center text-xs font-bold shrink-0"
-                            style={{ background: "#eeeaff", color: "#6658d5" }}
+                            style={{ background: "#edf3ff", color: "#6658d5" }}
                           >
                             {initials(member.user.name)}
                           </div>
@@ -1185,7 +1267,7 @@ export default function Home() {
                               </span>
                               {isSelf && (
                                 <span className="text-[9px] px-2 py-1 rounded-md"
-                                  style={{ background: "#eeeaff", color: "#6658d5" }}>
+                                  style={{ background: "#edf3ff", color: "#6658d5" }}>
                                   YOU
                                 </span>
                               )}
@@ -1273,7 +1355,7 @@ export default function Home() {
 
           <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4 mb-7">
             {[
-              { label: "Total projects", value: projects.length, icon: BriefcaseBusiness, tint: "#eeeaff", color: "#705fe1", note: "In this organization" },
+              { label: "Total projects", value: projects.length, icon: BriefcaseBusiness, tint: "#edf3ff", color: "#3269f5", note: "In this organization" },
               { label: "Total tasks", value: tasks.length, icon: ClipboardList, tint: "#e8f1ff", color: "#5882d9", note: "Selected project" },
               { label: "In progress", value: activeCount, icon: Clock3, tint: "#fff3df", color: "#d99b38", note: "Currently active" },
               { label: "Completed", value: doneCount, icon: CheckCircle2, tint: "#e3f6ee", color: "#3b9c78", note: `${overdueCount} overdue` },
@@ -1296,7 +1378,7 @@ export default function Home() {
                   <h2 className="font-bold text-[15px]">Your projects</h2>
                   <p className="text-xs mt-1" style={{ color: "#9098a8" }}>Projects in your organization</p>
                 </div>
-                <button className="text-xs font-semibold flex items-center gap-1" style={{ color: "#695be1" }} onClick={() => setActiveNav("Projects")}>View all <ArrowRight size={14}/></button>
+                <button className="text-xs font-semibold flex items-center gap-1" style={{ color: "#3269f5" }} onClick={() => setActiveNav("Projects")}>View all <ArrowRight size={14}/></button>
               </div>
               {loading ? <div className="text-sm py-8 text-center" style={{ color: "#9299aa" }}>Loading projects...</div> :
                 projects.length === 0 ? (
@@ -1310,8 +1392,8 @@ export default function Home() {
                   <div className="space-y-2">
                     {projects.slice(0, 5).map((project) => (
                       <button key={project.id} onClick={() => { setSelectedProject(project.id); setActiveNav("Overview"); }}
-                        className={`w-full flex items-center gap-3 p-3 rounded-xl border text-left transition ${selectedProject === project.id ? "border-violet-200 bg-violet-50/60" : "border-transparent hover:bg-slate-50"}`}>
-                        <div className="w-10 h-10 rounded-xl grid place-items-center" style={{ background: "#eeebff", color: "#705fe1" }}><FolderKanban size={18}/></div>
+                        className={`w-full flex items-center gap-3 p-3 rounded-xl border text-left transition ${selectedProject === project.id ? "border-blue-200 bg-blue-50" : "border-transparent hover:bg-slate-50"}`}>
+                        <div className="w-10 h-10 rounded-xl grid place-items-center" style={{ background: "#edf3ff", color: "#3269f5" }}><FolderKanban size={18}/></div>
                         <div className="min-w-0 flex-1">
                           <div className="text-sm font-semibold truncate">{project.name}</div>
                           <div className="text-[11px] mt-1 truncate" style={{ color: "#9299aa" }}>{project.description || "No description added"}</div>
@@ -1326,10 +1408,10 @@ export default function Home() {
             </section>
 
             <section className="panel p-5">
-              <div className="flex items-center gap-2 mb-5"><div className="w-8 h-8 rounded-lg grid place-items-center" style={{ background: "#f0edff", color: "#6e60dc" }}><Sparkles size={17}/></div><h2 className="font-bold text-[15px]">Workspace pulse</h2></div>
+              <div className="flex items-center gap-2 mb-5"><div className="w-8 h-8 rounded-lg grid place-items-center" style={{ background: "#edf3ff", color: "#3269f5" }}><Sparkles size={17}/></div><h2 className="font-bold text-[15px]">Workspace pulse</h2></div>
               <div className="text-xs mb-2" style={{ color: "#858da0" }}>Task completion</div>
               <div className="flex items-end justify-between mb-2"><span className="text-3xl font-bold">{tasks.length ? Math.round(doneCount / tasks.length * 100) : 0}%</span><span className="text-[11px]" style={{ color: "#9299aa" }}>{doneCount} of {tasks.length} tasks</span></div>
-              <div className="h-2 rounded-full overflow-hidden" style={{ background: "#eff0f5" }}><div className="h-full rounded-full" style={{ width: `${tasks.length ? doneCount / tasks.length * 100 : 0}%`, background: "linear-gradient(90deg,#7568ed,#48b18b)" }}/></div>
+              <div className="h-2 rounded-full overflow-hidden" style={{ background: "#eff0f5" }}><div className="h-full rounded-full" style={{ width: `${tasks.length ? doneCount / tasks.length * 100 : 0}%`, background: "linear-gradient(90deg,#3269f5,#48b18b)" }}/></div>
               <div className="border-t mt-6 pt-5 space-y-4" style={{ borderColor: "#edf0f5" }}>
                 <div className="flex justify-between text-xs"><span style={{ color: "#858da0" }}>To do</span><b>{tasks.filter(t => t.status === "TODO").length}</b></div>
                 <div className="flex justify-between text-xs"><span style={{ color: "#858da0" }}>In review</span><b>{tasks.filter(t => t.status === "IN_REVIEW").length}</b></div>
@@ -1378,12 +1460,12 @@ export default function Home() {
                           {task.description && <p className="text-[10px] mt-1 line-clamp-2" style={{ color: "#9299aa" }}>{task.description}</p>}
                           <div className="flex items-center justify-between mt-4 pt-3 border-t" style={{ borderColor: "#f0f1f5" }}>
                             <div className="flex items-center gap-1.5 min-w-0">
-                              <div className="w-5 h-5 rounded-full grid place-items-center text-[8px] font-bold" style={{ background: "#eeeaff", color: "#6b5ddd" }}>{initials(task.assignee?.name || task.creator?.name)}</div>
+                              <div className="w-5 h-5 rounded-full grid place-items-center text-[8px] font-bold" style={{ background: "#edf3ff", color: "#3269f5" }}>{initials(task.assignee?.name || task.creator?.name)}</div>
                               <span className="text-[9px] truncate" style={{ color: "#9299aa" }}>{task.assignee?.name || "Unassigned"}</span>
                             </div>
                             <span className="text-[9px] flex items-center gap-1 whitespace-nowrap" style={{ color: "#9299aa" }}><CalendarDays size={10}/>{dateLabel(task.dueDate)}</span>
                           </div>
-                          {status.id !== "DONE" && <button onClick={() => moveTask(task)} className="w-full mt-3 rounded-lg py-2 text-[10px] font-semibold flex items-center justify-center gap-1" style={{ background: "#f1efff", color: "#6558d5" }}>Move to {STATUSES[STATUSES.findIndex(s => s.id === status.id) + 1]?.label} <ArrowRight size={11}/></button>}
+                          {status.id !== "DONE" && <button onClick={() => moveTask(task)} className="w-full mt-3 rounded-lg py-2 text-[10px] font-semibold flex items-center justify-center gap-1" style={{ background: "#edf3ff", color: "#2858df" }}>Move to {STATUSES[STATUSES.findIndex(s => s.id === status.id) + 1]?.label} <ArrowRight size={11}/></button>}
                         </article>
                       ))}
                       {columnTasks.length === 0 && <div className="text-center text-[10px] py-8" style={{ color: "#a3a9b6" }}>No tasks here</div>}
