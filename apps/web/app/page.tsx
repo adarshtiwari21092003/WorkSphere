@@ -1080,105 +1080,6 @@ export default function Home() {
                 </div>
               </div>
             </section>
-          ) : activeNav === "Settings" ? (
-            <section>
-              <div className="mb-7">
-                <div className="text-xs font-semibold mb-2" style={{ color: "#8b92a3" }}>PREFERENCES & ACCOUNT</div>
-                <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
-                <p className="text-sm mt-2" style={{ color: "#858da0" }}>
-                  Manage your profile information and workspace details.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 mb-6">
-                <div className="panel p-6 xl:col-span-2">
-                  <div className="flex items-center gap-3 mb-6">
-                    <div className="w-11 h-11 rounded-xl grid place-items-center" style={{ background: "#eeebff", color: "#705fe1" }}>
-                      <Users size={21}/>
-                    </div>
-                    <div>
-                      <h2 className="font-bold text-base">Personal profile</h2>
-                      <p className="text-xs mt-1" style={{ color: "#9299aa" }}>Your account information</p>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="rounded-xl p-4" style={{ background: "#f8f9fc" }}>
-                      <div className="text-xs mb-2" style={{ color: "#9299aa" }}>Full name</div>
-                      <div className="text-sm font-semibold">{user?.name || "Not available"}</div>
-                    </div>
-                    <div className="rounded-xl p-4" style={{ background: "#f8f9fc" }}>
-                      <div className="text-xs mb-2" style={{ color: "#9299aa" }}>Email address</div>
-                      <div className="text-sm font-semibold break-all">{user?.email || "Not available"}</div>
-                    </div>
-                    <div className="rounded-xl p-4 sm:col-span-2" style={{ background: "#f8f9fc" }}>
-                      <div className="text-xs mb-2" style={{ color: "#9299aa" }}>Account ID</div>
-                      <div className="text-xs font-mono break-all">{user?.id || "Not available"}</div>
-                    </div>
-                  </div>
-                  <p className="text-xs mt-4" style={{ color: "#9299aa" }}>
-                    Profile details are currently displayed in read-only mode.
-                  </p>
-                </div>
-
-                <div className="panel p-6">
-                  <div className="w-11 h-11 rounded-xl grid place-items-center mb-4" style={{ background: "#eaf8f1", color: "#219765" }}>
-                    <ShieldCheck size={21}/>
-                  </div>
-                  <h2 className="font-bold text-base">Account status</h2>
-                  <p className="text-xs mt-1" style={{ color: "#9299aa" }}>Your current session</p>
-                  <div className="flex items-center gap-2 mt-6 text-sm font-semibold">
-                    <span className="w-2 h-2 rounded-full" style={{ background: "#22a06b" }}/>
-                    Signed in
-                  </div>
-                  <div className="text-xs mt-2" style={{ color: "#9299aa" }}>Your WorkSphere account is active in this session.</div>
-                </div>
-              </div>
-
-              <div className="panel p-6 mb-6">
-                <div className="flex items-center gap-3 mb-5">
-                  <div className="w-11 h-11 rounded-xl grid place-items-center" style={{ background: "#fff4e8", color: "#d58b35" }}>
-                    <BriefcaseBusiness size={21}/>
-                  </div>
-                  <div>
-                    <h2 className="font-bold text-base">Workspace information</h2>
-                    <p className="text-xs mt-1" style={{ color: "#9299aa" }}>Your current organization</p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="rounded-xl p-4" style={{ background: "#f8f9fc" }}>
-                    <div className="text-xs mb-2" style={{ color: "#9299aa" }}>Organization name</div>
-                    <div className="text-sm font-semibold">{currentOrg?.name || "No workspace selected"}</div>
-                  </div>
-                  <div className="rounded-xl p-4" style={{ background: "#f8f9fc" }}>
-                    <div className="text-xs mb-2" style={{ color: "#9299aa" }}>Your workspace role</div>
-                    <div className="text-sm font-semibold">{currentOrg?.role || "Not available"}</div>
-                  </div>
-                  <div className="rounded-xl p-4 sm:col-span-2" style={{ background: "#f8f9fc" }}>
-                    <div className="text-xs mb-2" style={{ color: "#9299aa" }}>Organization ID</div>
-                    <div className="text-xs font-mono break-all">{currentOrg?.id || "Not available"}</div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="panel p-6">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                  <div>
-                    <h2 className="font-bold text-base">Sign out</h2>
-                    <p className="text-xs mt-1" style={{ color: "#9299aa" }}>
-                      End your current WorkSphere session on this device.
-                    </p>
-                  </div>
-                  <button
-                    className="secondary-btn flex items-center gap-2"
-                    onClick={logout}
-                  >
-                    <LogOut size={15}/> Sign out
-                  </button>
-                </div>
-              </div>
-            </section>
           ) : activeNav === "Team" ? (
             <section>
               <div className="flex flex-wrap items-start justify-between gap-4 mb-7">
@@ -1360,7 +1261,7 @@ export default function Home() {
             <>
             <div className="flex flex-wrap items-start justify-between gap-4 mb-8">
             <div>
-              <div className="text-xs font-semibold mb-2" style={{ color: "#8b92a3" }}>SUNDAY, {new Date().toLocaleDateString("en", { month: "long", day: "numeric", year: "numeric" }).toUpperCase()}</div>
+              <div className="text-xs font-semibold mb-2" style={{ color: "#8b92a3" }}>{new Date().toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric", year: "numeric" }).toUpperCase()}</div>
               <h1 className="text-[28px] sm:text-[32px] font-bold tracking-tight">Good to see you, {user.name?.split(" ")[0]} <span>!</span></h1>
               <p className="text-sm mt-2" style={{ color: "#858da0" }}>Here's what's happening across your workspace today.</p>
             </div>
